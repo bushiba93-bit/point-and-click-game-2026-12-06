@@ -1,6 +1,7 @@
 /* The workshop scene: every wall, shelf, clock, character and cat painted in code. */
 
 import { PALETTE, SCENE_HEIGHT } from './config.js';
+import { firefliesFound, formatPlayTime, puzzlesSolved } from './state.js';
 import { buttonText, groundShadow, outlinedText, radialGlow, roundRectPath, starPath, verticalGradient, vignette } from './render.js';
 
 const WALL_BOTTOM = 560;
@@ -597,6 +598,30 @@ function drawTobin(ctx, state, time) {
   ctx.stroke();
 }
 
+function drawStairway(ctx, state, time) {
+  if (!state.chestOpen) return;
+  const x = 1120;
+  const y = 470;
+  const w = 130;
+  const h = 170;
+  const glow = 0.5 + Math.sin(time * 2) * 0.15;
+  radialGlow(ctx, x + w / 2, y + h / 2, 120, 'rgba(255, 217, 138, 0.5)', glow);
+  ctx.fillStyle = PALETTE.woodDark;
+  ctx.beginPath();
+  ctx.moveTo(x, y + h);
+  ctx.lineTo(x, y + 46);
+  ctx.arc(x + w / 2, y + 46, w / 2, Math.PI, 0);
+  ctx.lineTo(x + w, y + h);
+  ctx.closePath();
+  ctx.fill();
+  /* Golden steps climbing into the light. */
+  ctx.fillStyle = '#ffd98a';
+  for (let i = 0; i < 4; i += 1) {
+    ctx.fillRect(x + 20 + i * 6, y + h - 16 - i * 22, w - 40 - i * 12, 10);
+  }
+  outlinedText(ctx, 'Up to the tower', x + w / 2, y - 18, 16, PALETTE.accent, 'center');
+}
+
 function drawHiddenMessage(ctx, state) {
   if (!state.lanternLit || state.screen === 'end') return;
   ctx.save();
@@ -645,6 +670,7 @@ export function drawWorkshop(ctx, state, time) {
   drawWorkbench(ctx, state);
   drawRugAndCat(ctx, state, time);
   drawChest(ctx, state, time);
+  drawStairway(ctx, state, time);
   drawTobin(ctx, state, time);
   /* Dust motes drifting in the lantern light. */
   if (state.lanternLit) {
@@ -667,7 +693,7 @@ export function drawTitleOverlay(ctx, state, time) {
   const glow = 0.7 + Math.sin(time * 2) * 0.15;
   radialGlow(ctx, 640, 300, 320, 'rgba(255, 179, 71, 0.4)', glow);
   outlinedText(ctx, 'The Clockmaker\u2019s Lantern', 640, 250, 64, '#ffe9b0', 'center');
-  outlinedText(ctx, 'A point-and-click tale of gears, light and one stubborn chest', 640, 310, 22, PALETTE.text, 'center');
+  outlinedText(ctx, 'A point-and-click tale of gears, light, one stubborn chest — and the bell tower above', 640, 310, 22, PALETTE.text, 'center');
   ctx.fillStyle = 'rgba(246, 234, 208, 0.9)';
   ctx.font = '18px Georgia, serif';
   ctx.textAlign = 'center';
@@ -688,13 +714,25 @@ export function drawTitleOverlay(ctx, state, time) {
 }
 
 export function drawEndingOverlay(ctx, state) {
+  const isTrue = state.endingType === 'true';
   ctx.save();
   ctx.fillStyle = 'rgba(16, 8, 3, 0.6)';
   ctx.fillRect(0, 0, 1280, SCENE_HEIGHT);
   radialGlow(ctx, 640, 320, 340, 'rgba(255, 217, 138, 0.5)', 0.9);
-  outlinedText(ctx, 'The End', 640, 250, 72, '#ffe9b0', 'center');
-  outlinedText(ctx, 'The Star Lantern burns bright, and Old Tobin\u2019s workshop', 640, 320, 22, PALETTE.text, 'center');
-  outlinedText(ctx, 'will never sit in the dark again. Thank you for playing!', 640, 352, 22, PALETTE.text, 'center');
+  outlinedText(ctx, isTrue ? 'The True Ending' : 'The End', 640, 210, 72, '#ffe9b0', 'center');
+  if (isTrue) {
+    outlinedText(ctx, 'The bell rings, the star map burns, and every firefly lights at once.', 640, 282, 22, PALETTE.text, 'center');
+    outlinedText(ctx, 'Old Tobin laughs like a boy — the tower has never shone so bright.', 640, 314, 22, PALETTE.text, 'center');
+  } else {
+    outlinedText(ctx, 'The bell rings out over the rooftops, and the tower sings again.', 640, 282, 22, PALETTE.text, 'center');
+    outlinedText(ctx, 'Somewhere above, three fireflies still drift, waiting to light the star map...', 640, 314, 22, PALETTE.text, 'center');
+  }
+  /* Play statistics: time, clicks, hints, fireflies, puzzles. */
+  ctx.fillStyle = 'rgba(246, 234, 208, 0.92)';
+  ctx.font = '18px Georgia, serif';
+  ctx.textAlign = 'center';
+  const stats = `Time ${formatPlayTime(state)}   ·   Clicks ${state.clicks}   ·   Hints ${state.hintsUsed}   ·   Fireflies ${firefliesFound(state)}/3   ·   Puzzles ${puzzlesSolved(state)}/7`;
+  ctx.fillText(stats, 640, 368);
   ctx.fillStyle = PALETTE.brass;
   roundRectPath(ctx, 540, 410, 200, 56, 28);
   ctx.fill();

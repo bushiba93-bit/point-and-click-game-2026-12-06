@@ -1,12 +1,14 @@
 /* Boot and game loop: one painted frame per animation tick, clicks answered at once. */
 
-import { CANVAS_WIDTH, CANVAS_HEIGHT, OBJECTIVE_TEXT, PALETTE } from './config.js';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, OBJECTIVE_TEXT, PALETTE, towerObjective } from './config.js';
 import { createState, puzzlesSolved, say } from './state.js';
 import { drawChestPanel, useHotspot } from './puzzles.js';
-import { drawDialogueBox } from './dialogue.js';
+import { drawMusicPanel, updateMelodyPlayback, useTowerHotspot } from './towerPuzzles.js';
+import { drawDialogueBox, openDialogue } from './dialogue.js';
 import { drawInventory } from './inventory.js';
 import { drawHotspotGlow, drawTooltip, hotspotAt, hotspotList } from './hotspots.js';
 import { drawEndingOverlay, drawTitleOverlay, drawWorkshop } from './scenes.js';
+import { drawTower } from './towerScene.js';
 import { attachInput } from './input.js';
 import { stageShot } from './shots.js';
 import { outlinedText, roundRectPath } from './render.js';
@@ -21,6 +23,7 @@ window.__gameState = state;
 
 function drawHud() {
   /* Objective and puzzle progress across the top. */
+  const objective = state.scene === 'tower' ? towerObjective(state) : OBJECTIVE_TEXT;
   ctx.save();
   ctx.fillStyle = 'rgba(20, 12, 5, 0.72)';
   roundRectPath(ctx, 330, 8, 620, 30, 15);
@@ -29,12 +32,12 @@ function drawHud() {
   ctx.font = 'bold 16px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`Objective: ${OBJECTIVE_TEXT}`, 640, 24);
+  ctx.fillText(`Objective: ${objective}`, 640, 24);
   const solved = puzzlesSolved(state);
   ctx.fillStyle = PALETTE.accent;
   ctx.font = 'bold 15px Georgia, serif';
   ctx.textAlign = 'right';
-  ctx.fillText(`Puzzles solved: ${solved} / 4`, 1264, 24);
+  ctx.fillText(`Puzzles solved: ${solved} / 7`, 1264, 24);
   ctx.restore();
   /* The feedback line, while it lasts. */
   if (state.message && state.time < state.messageUntil) {
@@ -58,7 +61,8 @@ function drawHud() {
 
 function drawFrame() {
   ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-  drawWorkshop(ctx, state, state.time);
+  if (state.scene === 'tower') drawTower(ctx, state, state.time);
+  else drawWorkshop(ctx, state, state.time);
   if (state.screen === 'play') {
     drawHud();
     drawHotspotGlow(ctx, state.hover && state.hover.id ? state.hover : null, state.time);
@@ -66,13 +70,14 @@ function drawFrame() {
     drawTooltip(ctx, state.hover && state.hover.id ? state.hover : null, mouse.x, mouse.y);
     drawDialogueBox(ctx, state);
     drawChestPanel(ctx, state);
+    drawMusicPanel(ctx, state);
   }
   drawInventory(ctx, state);
   if (state.screen === 'title') drawTitleOverlay(ctx, state, state.time);
   if (state.screen === 'end') drawEndingOverlay(ctx, state);
   /* The status line screen readers announce. */
   if (statusLine) {
-    statusLine.textContent = `The Clockmaker's Lantern. Puzzles solved: ${puzzlesSolved(state)} of 4. ${state.message}`;
+    statusLine.textContent = `The Clockmaker's Lantern. Puzzles solved: ${puzzlesSolved(state)} of 7. ${state.message}`;
   }
 }
 
@@ -83,6 +88,7 @@ function restart() {
   state.frozen = frozen;
   state.screen = 'play';
   state.started = true;
+  state.startedAt = state.time;
   say(state, 'A new evening in the workshop. The clock waits, the chest waits...', 4);
 }
 
@@ -92,7 +98,17 @@ attachInput(canvas, state, (id) => {
     return;
   }
   const hotspot = hotspotList(state).find((entry) => entry.id === id) || hotspotAt(state, 0, 0);
-  if (hotspot) useHotspot(state, hotspot);
+  if (!hotspot) return;
+  if (state.scene === 'tower') {
+    const result = useTowerHotspot(state, hotspot);
+    if (result === 'dialogue') {
+      /* Tobin in the tower: open his lines first, then mark the meeting. */
+      openDialogue(state);
+      state.towerArrived = true;
+    }
+    return;
+  }
+  useHotspot(state, hotspot);
 });
 
 /* Track the mouse for the tooltip, even when it is not over a hotspot. */
@@ -116,6 +132,7 @@ const tick = (now) => {
   if (!state.frozen) state.time += dt;
   if (state.chestShake > 0 && state.time > state.chestShake) state.chestShake = 0;
   if (state.catPurr > 0 && state.time > state.catPurr) state.catPurr = 0;
+  updateMelodyPlayback(state);
   drawFrame();
   requestAnimationFrame(tick);
 };

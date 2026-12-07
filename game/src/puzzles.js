@@ -46,6 +46,7 @@ export function useHotspot(state, hotspot) {
         return;
       }
       if (!hasItem(state, 'key')) {
+        state.stuck += 1;
         say(state, 'The clock has stopped. Its winding hole wants a brass key — check the drawer.', 5);
         return;
       }
@@ -80,6 +81,7 @@ export function useHotspot(state, hotspot) {
           playPickup();
           say(state, 'You oil the lantern’s hinge and wick. Now it needs a flame — a match would do.', 5);
         } else {
+          state.stuck += 1;
           say(state, 'The lantern is dry and stiff. It needs oil before it will light.', 4);
         }
         return;
@@ -90,21 +92,30 @@ export function useHotspot(state, hotspot) {
         playLanternLit();
         say(state, 'The match catches! Warm light spills across the workshop — and the wall shows a hidden message!', 6);
       } else {
+        state.stuck += 1;
         say(state, 'The lantern is oiled and ready. Light it with a match.', 4);
       }
       return;
     }
     case 'chest': {
       if (state.chestOpen) {
-        say(state, 'The chest stands open, empty now — its Star Lantern is yours.', 4);
+        say(state, 'The chest stands open, empty now — its Star Lantern is yours. The stairway glows on the right.', 4);
         return;
       }
       if (!state.codeKnown) {
+        state.stuck += 1;
         say(state, 'Locked tight. Three little dials, and no combination yet. The clock may know something.', 5);
         return;
       }
       state.chestPanel = true;
       playClunk();
+      return;
+    }
+    case 'stairs': {
+      /* The Star Lantern's light found the way up to the bell tower. */
+      state.scene = 'tower';
+      playPickup();
+      say(state, 'Up the glowing stairway — the bell tower smells of rain, stone and old brass.', 5);
       return;
     }
     case 'tobin': {
@@ -144,12 +155,15 @@ export function useChestPanel(state, x, y) {
     if (chestCodeMatches(state)) {
       state.chestOpen = true;
       state.chestPanel = false;
+      state.towerUnlocked = true;
+      state.starLanternTaken = true;
       addItem(state, 'starLantern');
       playUnlock();
-      state.screen = 'end';
-      say(state, 'Click! The chest swings open — the Star Lantern is inside, glowing like a captured star!', 6);
+      /* No ending yet: the lantern's light reveals the stairway to the bell tower. */
+      say(state, 'Click! The chest swings open — the Star Lantern is inside! Its light finds a stairway on the right wall!', 6);
     } else {
       state.chestShake = state.time + 0.6;
+      state.stuck += 1;
       playClunk();
       say(state, `The lock rattles and holds. ${state.chestDials.join('')} is not the combination.`, 4);
     }

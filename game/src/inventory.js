@@ -1,6 +1,7 @@
 /* The inventory strip: always visible at the bottom, icons drawn in code. */
 
 import { INVENTORY_Y, PALETTE } from './config.js';
+import { firefliesFound } from './state.js';
 import { playClick } from './audio.js';
 import { outlinedText, roundRectPath, starPath } from './render.js';
 
@@ -11,6 +12,10 @@ export const ITEMS = {
   oil: { name: 'Clock oil', hint: 'Oil the lantern with this' },
   note: { name: 'Folded note', hint: 'Reads: 472 — the chest\u2019s secret' },
   starLantern: { name: 'Star Lantern', hint: 'The prize of the workshop' },
+  gearBig: { name: 'Big gear', hint: 'Fits the left slot of the gear train' },
+  gearMed: { name: 'Medium gear', hint: 'Fits the middle slot of the gear train' },
+  gearSmall: { name: 'Small gear', hint: 'Fits the right slot of the gear train' },
+  firefly: { name: 'Firefly', hint: 'Catch all three to light the star map' },
 };
 
 const SLOT_SIZE = 48;
@@ -118,6 +123,44 @@ export function drawItemIcon(ctx, id, x, y, size) {
     ctx.stroke();
     ctx.fillStyle = '#7a5233';
     ctx.fillRect(18, 32, 12, 10);
+  } else if (id === 'gearBig' || id === 'gearMed' || id === 'gearSmall') {
+    const r = id === 'gearBig' ? 15 : id === 'gearMed' ? 12 : 9;
+    ctx.strokeStyle = '#f2cd7a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(24, 24, r, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(24 + Math.cos(a) * r, 24 + Math.sin(a) * r);
+      ctx.lineTo(24 + Math.cos(a) * (r + 5), 24 + Math.sin(a) * (r + 5));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#f2cd7a';
+    ctx.beginPath();
+    ctx.arc(24, 24, r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (id === 'firefly') {
+    ctx.fillStyle = 'rgba(200, 255, 122, 0.35)';
+    ctx.beginPath();
+    ctx.arc(24, 24, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c8ff7a';
+    ctx.beginPath();
+    ctx.arc(24, 24, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.beginPath();
+    ctx.arc(22, 22, 2, 0, Math.PI * 2);
+    ctx.fill();
+    /* Little wings. */
+    ctx.strokeStyle = 'rgba(246, 234, 208, 0.8)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(16, 16, 6, 3, -0.6, 0, Math.PI * 2);
+    ctx.ellipse(32, 16, 6, 3, 0.6, 0, Math.PI * 2);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -144,6 +187,14 @@ export function drawInventory(ctx, state) {
     ctx.lineWidth = selected ? 3 : 1.5;
     ctx.stroke();
     drawItemIcon(ctx, id, x, y, SLOT_SIZE);
+    /* The firefly slot shows how many of the three are caught. */
+    if (id === 'firefly') {
+      const found = firefliesFound(state);
+      ctx.fillStyle = PALETTE.accent;
+      ctx.font = 'bold 14px Georgia, serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(`×${found}/3`, x + SLOT_SIZE - 4, y + SLOT_SIZE - 5);
+    }
     if (state.hover === `item:${id}`) {
       ctx.fillStyle = PALETTE.text;
       ctx.font = '13px Georgia, serif';

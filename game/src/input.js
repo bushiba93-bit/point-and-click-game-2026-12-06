@@ -1,11 +1,14 @@
-/* Mouse handling: hover tooltips, pointer cursor, and click dispatch. */
+/* Mouse handling: hover tooltips, cursor by interaction kind, and click dispatch.
+ * Keyboard: R restarts, M mutes. Every click is counted for the ending screen. */
 
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from './config.js';
-import { hotspotAt } from './hotspots.js';
+import { cursorForHotspot, hotspotAt } from './hotspots.js';
 import { itemAt, selectItem } from './inventory.js';
 import { advanceDialogue, DIALOGUE_BOX } from './dialogue.js';
 import { useChestPanel } from './puzzles.js';
-import { playClick } from './audio.js';
+import { useMusicPanel } from './towerPuzzles.js';
+import { playClick, toggleMute } from './audio.js';
+import { say } from './state.js';
 
 /* Map a pointer event to the game's 1280x720 coordinates. */
 export function toGameCoords(canvas, event) {
@@ -20,7 +23,7 @@ function inside(box, x, y) {
   return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
 }
 
-/* Wire the canvas up: hover tracking, cursor, and clicks. Returns nothing. */
+/* Wire the canvas up: hover tracking, cursor, clicks and keys. Returns nothing. */
 export function attachInput(canvas, state, onHotspot) {
   const hoverState = { x: 0, y: 0 };
 
@@ -33,7 +36,7 @@ export function attachInput(canvas, state, onHotspot) {
       state.hover = null;
       return;
     }
-    if (state.chestPanel) {
+    if (state.chestPanel || state.musicPanel) {
       canvas.style.cursor = 'pointer';
       state.hover = null;
       return;
@@ -48,7 +51,7 @@ export function attachInput(canvas, state, onHotspot) {
     if (hotspot) {
       state.hover = hotspot;
       state.hoverVerb = hotspot.verb;
-      canvas.style.cursor = 'pointer';
+      canvas.style.cursor = cursorForHotspot(hotspot);
     } else {
       state.hover = null;
       canvas.style.cursor = 'default';
@@ -57,9 +60,11 @@ export function attachInput(canvas, state, onHotspot) {
 
   canvas.addEventListener('click', (event) => {
     const pos = toGameCoords(canvas, event);
+    state.clicks += 1;
     if (state.screen === 'title') {
       state.screen = 'play';
       state.started = true;
+      state.startedAt = state.time;
       playClick();
       return;
     }
@@ -72,6 +77,10 @@ export function attachInput(canvas, state, onHotspot) {
     }
     if (state.chestPanel) {
       useChestPanel(state, pos.x, pos.y);
+      return;
+    }
+    if (state.musicPanel) {
+      useMusicPanel(state, pos.x, pos.y);
       return;
     }
     if (state.dialogue) {
@@ -87,6 +96,16 @@ export function attachInput(canvas, state, onHotspot) {
     if (hotspot) {
       playClick();
       onHotspot(hotspot.id);
+    }
+  });
+
+  /* R restarts the whole tale; M mutes the procedural sounds. */
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'r' || event.key === 'R') {
+      if (state.screen !== 'title') onHotspot('__restart__');
+    } else if (event.key === 'm' || event.key === 'M') {
+      const nowMuted = toggleMute();
+      say(state, nowMuted ? 'Sound off. (M to turn it back on)' : 'Sound on.', 3);
     }
   });
 

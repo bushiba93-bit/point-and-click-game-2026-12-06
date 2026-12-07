@@ -3,15 +3,50 @@
 import { PALETTE } from './config.js';
 import { playDialogue } from './audio.js';
 import { roundRectPath, wrappedText } from './render.js';
+import { fireflyHint, hintFor, shouldHint } from './hints.js';
 
 export const DIALOGUE_BOX = { x: 240, y: 452, w: 800, h: 150 };
 
 /* One line set per stage of the story; the game picks the latest the player earned. */
 function dialogueLines(state) {
+  if (state.scene === 'tower') {
+    if (state.melodySolved) {
+      return [
+        'Tobin: The song is played, the rope hangs ready. Ring the bell, friend — the whole town is listening.',
+        'Tobin: And if you caught every firefly first... well. The tower keeps a star map for those who do.',
+      ];
+    }
+    if (state.clockRunning) {
+      return [
+        'Tobin: Hear that? My great clock, ticking again after twenty silent years!',
+        'Tobin: Now Wren will sing. Ask her — then play her four notes back on the music box, in her order.',
+        'Tobin: The bells on the box are marked C, E, G and A. Her song is short; your ears are good.',
+      ];
+    }
+    if (state.gearsPlaced.some((slot) => slot)) {
+      const placed = state.gearsPlaced.filter(Boolean).length;
+      return [
+        `Tobin: ${placed} gear${placed === 1 ? '' : 's'} seated, and the train already hums. ${3 - placed} more to go.`,
+        'Tobin: Big on the left, small on the right — the train only turns when every gear sits in its own slot.',
+      ];
+    }
+    if (!state.towerArrived) {
+      return [
+        'Tobin: The bell tower! I have not climbed these stairs since my knees were young.',
+        'Tobin: The great clock up there has stood silent since 1903 — three of its gears are missing, scattered where birds and bells keep things.',
+        'Tobin: And see those little lights drifting? Fireflies. Catch all three, and the tower will show you something rare.',
+      ];
+    }
+    return [
+      'Tobin: Three gears, one song, one bell. That is the whole tower, and it is quite enough.',
+      'Tobin: The big gear lies on the floor. The nest and the bell are keeping the other two — go and ask them nicely.',
+    ];
+  }
   if (state.chestOpen) {
     return [
       'Tobin: There it shines! The Star Lantern, lit at last. You did what forty years of clockmakers could not.',
-      'Tobin: Take it, friend. A workshop that glows is a workshop that lives. Come back for tea any dusk you like.',
+      'Tobin: And look — its light found the stairway! Up on the right wall, glowing. The bell tower waits above us.',
+      'Tobin: Take the lantern, climb the stairs, and mind the gears. The great clock has been silent since 1903.',
     ];
   }
   if (state.lanternLit) {
@@ -54,7 +89,17 @@ function dialogueLines(state) {
 }
 
 export function openDialogue(state) {
-  state.dialogue = dialogueLines(state);
+  const lines = dialogueLines(state);
+  /* A stuck player gets a hint line, plainer the longer they have struggled. */
+  if (shouldHint(state)) {
+    lines.push(hintFor(state));
+    state.hintsUsed += 1;
+  }
+  /* In the tower, Tobin also keeps count of the fireflies for you. */
+  if (state.scene === 'tower' && !state.bellRung) {
+    lines.push(fireflyHint(state));
+  }
+  state.dialogue = lines;
   state.dialogueIndex = 0;
   playDialogue();
 }
